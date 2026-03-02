@@ -112,3 +112,8 @@
 
 ;; Make using the tab to indent a decent thing
 (setq tab-always-indent 'complete)
+
+
+;; Specify the exact bin to use for ssh
+(after! tramp
+  (setq tramp-ssh-command "/usr/bin/ssh"))
