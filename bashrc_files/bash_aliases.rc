@@ -35,6 +35,7 @@
   alias top='htop'
   alias r='fc -e -'  # for reverse search
   alias now='date +%y%m%d_%H%M%S'
+  alias now_day='date +%y%m%d'
   alias grep='grep --color'
   alias dirs='dirs -v'
 
@@ -100,6 +101,11 @@ alias d='dirs -v'
 #------------#
 # Functions  #
 #------------#
+
+function copy_here_with_trailing_day () {
+    cp $1 $(basename $1)_$(now_day)
+}
+
 function ediff () {
   #Use emacs ediff to diff files
   emacs  --eval "(ediff-files \"$1\" \"$2\")"
