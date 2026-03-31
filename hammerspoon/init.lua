@@ -53,17 +53,19 @@ hs.hotkey.bind({ "ctrl", "alt", "cmd", "shift" }, "right", windowcycle.moveRight
 -- Manage Karabiner profile depending on the attached keyboard --
 -----------------------------------------------------------------
 local usb_config = {
-    { "show_events_on_screen", false }
+    show_events_on_screen = false
 }
 
 Usb = require("usb_events") -- This is global to allow the usage of `hs.inspect(Usb.getLastEvent())` from the console.
 local karabiner = require("karabiner_profiles")
 local audio = require("audio_autoroute")
+local reconciler = require("device_reconciler")
+local wake_reconciler = nil
 audio.log = log
 
 Usb.log = log
 karabiner.log = log
-Usb.start()
+reconciler.log = log
 
 -- Show events on screen
 if usb_config["show_events_on_screen"] then
@@ -87,23 +89,12 @@ Glorious Keyboard device:
 }
 ]] --
 
-Usb.onAttach({
+local gloriousKeyboardPattern = {
     productID = 25903,
     productName = "USB DEVICE",
     vendorID = 3141,
     vendorName = "SONiX"
-}, function(event)
-    karabiner.selectProfile("Glorious")
-end)
-
-Usb.onDetach({
-    productID = 25903,
-    productName = "USB DEVICE",
-    vendorID = 3141,
-    vendorName = "SONiX"
-}, function(event)
-    karabiner.selectProfile("CTRL")
-end)
+}
 
 
 -- Audio routing
@@ -130,7 +121,45 @@ audio.setFallback{
     output = "MacBook Pro Speakers",
 }
 
+reconciler.registerRule("karabiner_profile", function(_)
+    if Usb.isAttached(gloriousKeyboardPattern) then
+        return karabiner.ensureProfile("Glorious")
+    end
+
+    return karabiner.ensureProfile("CTRL")
+end)
+
+reconciler.registerRule("audio_route", function(_)
+    return audio.reconcile("device_reconciler")
+end)
+
+Usb.onAny(function(e)
+    reconciler.schedule("usb:" .. tostring(e.eventType), 1.0)
+end)
+
+audio.onEvent(function(event)
+    reconciler.schedule("audio:" .. tostring(event), 1.0)
+end)
+
+wake_reconciler = hs.caffeinate.watcher.new(function(event)
+    local wakeEvents = {
+        [hs.caffeinate.watcher.systemDidWake] = "systemDidWake",
+        [hs.caffeinate.watcher.screensDidWake] = "screensDidWake",
+        [hs.caffeinate.watcher.screensDidUnlock] = "screensDidUnlock",
+        [hs.caffeinate.watcher.sessionDidBecomeActive] = "sessionDidBecomeActive",
+    }
+
+    local reason = wakeEvents[event]
+    if reason then
+        log.info("[init] Wake event received: %s", reason)
+        reconciler.schedule(reason, 2.0)
+    end
+end)
+wake_reconciler:start()
+
+Usb.start()
 audio.start()
+reconciler.schedule("startup", 1.5)
 
 local quiet_hours_start = "20:00"
 local quiet_hours_end = "17:30"

@@ -10,25 +10,40 @@ M._callbacks = {
     any = {}
 }
 M._lastEvent = nil
-M.log = _G.log or { debug = function(_) end }
+M.log = _G.log or {
+    debug = function(_) end,
+    info  = function(_) end,
+    warn  = function(_) end,
+    error = function(_) end,
+}
 
 -- Match an event against a user-provided pattern
 local function matchPattern(event, pattern)
-    M.log.debug(string.format("Event: %s -- Patter: %s", hs.inspect(event), hs.inspect(pattern)))
+    M.log.debug("[usb_events] Event: %s -- Pattern: %s", hs.inspect(event), hs.inspect(pattern))
     for k, v in pairs(pattern) do
         if not tostring(event[k] or ""):match(v) then
-            M.log.info(string.format("Match device %s", k))
+            M.log.debug("[usb_events] Pattern mismatch on key '%s'", k)
             return false
         end
     end
     return true
 end
 
+local function findAttached(pattern)
+    for _, device in ipairs(M.getAttachedDevices()) do
+        if matchPattern(device, pattern) then
+            return device
+        end
+    end
+    return nil
+end
+
 -- Dispatch an event to matching callbacks
 local function dispatch(event, list)
     for _, item in ipairs(list) do
         if matchPattern(event, item.pattern) then
-            hs.timer.doAfter(2.5, function() item.callback(event) end)
+            local delay = item.delaySeconds or 2.5
+            hs.timer.doAfter(delay, function() item.callback(event) end)
         end
     end
 end
@@ -44,6 +59,18 @@ local function usbCallback(event)
 
     -- Notify "any" watchers
     dispatch(event, M._callbacks.any)
+end
+
+function M.getAttachedDevices()
+    local devices = hs.usb.attachedDevices() or {}
+    M.log.debug("[usb_events] Found %d attached USB devices", #devices)
+    return devices
+end
+
+function M.isAttached(pattern)
+    local match = findAttached(pattern or {}) ~= nil
+    M.log.debug("[usb_events] isAttached(%s) -> %s", hs.inspect(pattern or {}), tostring(match))
+    return match
 end
 
 -- Start watching
@@ -66,15 +93,15 @@ end
 
 -- Register callbacks
 function M.onAttach(pattern, callback)
-    table.insert(M._callbacks.attach, { pattern = pattern or {}, callback = callback })
+    table.insert(M._callbacks.attach, { pattern = pattern or {}, callback = callback, delaySeconds = 2.5 })
 end
 
 function M.onDetach(pattern, callback)
-    table.insert(M._callbacks.detach, { pattern = pattern or {}, callback = callback })
+    table.insert(M._callbacks.detach, { pattern = pattern or {}, callback = callback, delaySeconds = 2.5 })
 end
 
 function M.onAny(callback)
-    table.insert(M._callbacks.any, { pattern = {}, callback = callback })
+    table.insert(M._callbacks.any, { pattern = {}, callback = callback, delaySeconds = 0 })
 end
 
 --- 🔍 Get the last USB event that occurred

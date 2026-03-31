@@ -27,6 +27,7 @@ M.fallback = nil
 
 M._running          = false
 M._lastAppliedRoute = nil
+M._eventCallbacks   = {}
 
 ----------------------------------------------------------------------
 -- Configuration
@@ -69,16 +70,44 @@ end
 -- Internal helpers
 ----------------------------------------------------------------------
 
+local function safeDeviceName(dev, kind)
+    if not dev then
+        return nil
+    end
+
+    local ok, name = pcall(function()
+        return dev:name()
+    end)
+
+    if not ok then
+        M.log.warn("[audio_autoroute] Failed to read %s device name: %s", kind, tostring(name))
+        return nil
+    end
+
+    if name == nil or name == "" then
+        M.log.debug("[audio_autoroute] Skipping unnamed %s device during reconciliation", kind)
+        return nil
+    end
+
+    return name
+end
+
 -- Build a set of current audio device names (for outputs and inputs)
 local function currentDeviceNames()
     local outputs = {}
     for _, dev in ipairs(hs.audiodevice.allOutputDevices()) do
-        outputs[dev:name()] = true
+        local name = safeDeviceName(dev, "output")
+        if name then
+            outputs[name] = true
+        end
     end
 
     local inputs = {}
     for _, dev in ipairs(hs.audiodevice.allInputDevices()) do
-        inputs[dev:name()] = true
+        local name = safeDeviceName(dev, "input")
+        if name then
+            inputs[name] = true
+        end
     end
 
     return inputs, outputs
@@ -123,7 +152,7 @@ end
 local function applyRoute(route)
     if not route then
         M.log.debug("[audio_autoroute] No applicable route (and no fallback)")
-        return
+        return false
     end
 
     -- Avoid re-applying same route over and over
@@ -133,7 +162,7 @@ local function applyRoute(route)
        and M._lastAppliedRoute.output == route.output
     then
         M.log.debug("[audio_autoroute] Route unchanged (" .. route.name .. ")")
-        return
+        return false
     end
 
     M.log.info(("[audio_autoroute] Applying route '%s' (in='%s', out='%s')")
@@ -145,12 +174,22 @@ local function applyRoute(route)
     }
 
     M._lastAppliedRoute = route
+    return true
 end
 
 local function handleAudioEvent(event)
     M.log.debug("[audio_autoroute] audio event: " .. tostring(event))
-    local route = pickBestRoute()
-    applyRoute(route)
+    M.reconcile("audio_event:" .. tostring(event))
+
+    for _, callback in ipairs(M._eventCallbacks) do
+        local ok, err = xpcall(function()
+            callback(event)
+        end, debug.traceback)
+
+        if not ok then
+            M.log.error("[audio_autoroute] Event callback failed: %s", err)
+        end
+    end
 end
 
 ----------------------------------------------------------------------
@@ -164,7 +203,7 @@ function M.start()
     M._running = true
     M.log.info("[audio_autoroute] Started watcher")
     -- also apply immediately based on current devices
-    handleAudioEvent("initial")
+    M.reconcile("initial")
 end
 
 function M.stop()
@@ -172,6 +211,24 @@ function M.stop()
     hs.audiodevice.watcher.stop()
     M._running = false
     M.log.info("[audio_autoroute] Stopped watcher")
+end
+
+function M.onEvent(callback)
+    table.insert(M._eventCallbacks, callback)
+    M.log.debug("[audio_autoroute] Registered event callback (%d total)", #M._eventCallbacks)
+end
+
+function M.reconcile(reason)
+    local route = pickBestRoute()
+    local changed = applyRoute(route)
+
+    if changed then
+        M.log.info("[audio_autoroute] Reconciled route for reason '%s'", tostring(reason))
+    else
+        M.log.debug("[audio_autoroute] No audio route change for reason '%s'", tostring(reason))
+    end
+
+    return changed
 end
 
 return M
