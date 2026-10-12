@@ -9,3 +9,4 @@ All notable changes to this repository are documented here.
   helper, configure the PlatformIO path, and add a Ruff command wrapper.
 - Add the `sshh` tmux-backed SSH wrapper and an `octopi` host; remove the old
   `bin/ssh` symlink and GitLab SSH host entry.
+- Add the `git_split` commit-splitting helper and its upstream submodule.

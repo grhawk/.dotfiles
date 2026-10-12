@@ -1,3 +1,6 @@
 [submodule "super-ssh"]
 	path = super-ssh
 	url = ssh://git@gitlab.meteomatics.com:2222/rpetraglia/super-ssh.git
+[submodule "git_split"]
+	path = git_split
+	url = https://github.com/grhawk/git_split.git
