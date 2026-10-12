@@ -10,15 +10,14 @@ Host github-meteomatics
     IdentityFile ~/.ssh/meteomatics
     IdentitiesOnly yes
 
-Host gitlab.meteomatics.com
-    Hostname gitlab.meteomatics.com
-    User git
-    IdentityFile ~/.ssh/meteomatics
-    IdentitiesOnly yes
-    # AddKeysToAgent yes
-
 Host home-services
    HostName 10.1.20.10
+   User dietpi
+   IdentityFile ~/.ssh/rasp
+   Port 22
+
+Host octopi
+   HostName 10.1.2.12
    User dietpi
    IdentityFile ~/.ssh/rasp
    Port 22

@@ -7,3 +7,5 @@ All notable changes to this repository are documented here.
 - Improve Hammerspoon quiet-hours scheduling and set its end time to 07:30.
 - Add shell setup for GitLab authentication and Rust, update the Codex vault
   helper, configure the PlatformIO path, and add a Ruff command wrapper.
+- Add the `sshh` tmux-backed SSH wrapper and an `octopi` host; remove the old
+  `bin/ssh` symlink and GitLab SSH host entry.
