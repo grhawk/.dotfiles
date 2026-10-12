@@ -10,3 +10,4 @@ All notable changes to this repository are documented here.
 - Add the `sshh` tmux-backed SSH wrapper and an `octopi` host; remove the old
   `bin/ssh` symlink and GitLab SSH host entry.
 - Add the `git_split` commit-splitting helper and its upstream submodule.
+- Show commit hashes in the `lg` Git log alias.
