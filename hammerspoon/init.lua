@@ -162,5 +162,5 @@ audio.start()
 reconciler.schedule("startup", 1.5)
 
 local quiet_hours_start = "20:00"
-local quiet_hours_end = "17:30"
+local quiet_hours_end = "07:30"
 require("quiet_hours_sleep").start(quiet_hours_start, quiet_hours_end)
