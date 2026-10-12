@@ -69,6 +69,9 @@ add_to_path /usr/local/bin
 add_to_path /usr/local/sbin
 add_to_path /Library/TeX/texbin
 
+# Settings for platformio
+add_to_path "/Users/rpetraglia/.local/bin"
+
 #------------#
 #   Prompt   #
 #------------#

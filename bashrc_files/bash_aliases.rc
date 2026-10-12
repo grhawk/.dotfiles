@@ -141,17 +141,8 @@ which bat &> /dev/null && alias cat=bat
 #-----------------#
 # Codex functions #
 #-----------------#
+# Helper to move within the obsidian vault and open codex. The skill does the rest.
 function cnote() {
-    cd /Users/rpetraglia/Notes/Notes || return && ./Scripts/codex-prompt "$@"
-
+    cd /Users/rpetraglia/Notes/Notes || return && codex
 }
 
-function cday() {
-    cnote daily "$@"
-}
-
-function ceod() {
-     cnote eod "$@"
-}
-
-#alias cnote="/Users/rpetraglia/Notes/Notes/Scripts/codex-prompt"
