@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+usage() {
+    echo "Usage: $(basename "$0") [-e NAME[=VALUE] ...] [--env-file FILE ...] CONFIG_FILE [CONFIG_FILE ...]" >&2
+    echo "Run the OpenTelemetry Collector contrib image with one or more mounted config files." >&2
+}
+
+if [[ $# -lt 1 ]]; then
+    usage
+    exit 2
+fi
+
+validate_env() {
+    local env_spec=$1
+    local env_name=${env_spec%%=*}
+
+    if [[ -z "$env_name" ]]; then
+        echo "Error: environment variable name is empty" >&2
+        exit 2
+    fi
+
+    if [[ ! "$env_name" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+        echo "Error: invalid environment variable name: $env_name" >&2
+        exit 2
+    fi
+
+    if [[ "$env_spec" != *=* && -z "${!env_name+x}" ]]; then
+        echo "Error: environment variable is not set in this shell: $env_name" >&2
+        exit 2
+    fi
+}
+
+validate_file() {
+    local file_path=$1
+    local file_type=$2
+
+    if [[ ! -e "$file_path" ]]; then
+        echo "Error: $file_type does not exist: $file_path" >&2
+        exit 2
+    fi
+
+    if [[ ! -f "$file_path" ]]; then
+        echo "Error: $file_type path is not a regular file: $file_path" >&2
+        exit 2
+    fi
+
+    if [[ ! -r "$file_path" ]]; then
+        echo "Error: $file_type is not readable: $file_path" >&2
+        exit 2
+    fi
+}
+
+absolute_path() {
+    local file_path=$1
+    local file_dir
+    local file_name
+
+    file_dir=$(cd "$(dirname "$file_path")" && pwd)
+    file_name=$(basename "$file_path")
+    echo "$file_dir/$file_name"
+}
+
+docker_envs=()
+output_dir="$PWD/output"
+mkdir -p "$output_dir"
+
+docker_mounts=(-v "$output_dir:/local")
+collector_configs=()
+config_files=()
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -e|--env)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: $1 requires NAME or NAME=VALUE" >&2
+                exit 2
+            fi
+
+            validate_env "$2"
+            docker_envs+=(-e "$2")
+            shift 2
+            ;;
+        --env=*)
+            env_spec=${1#--env=}
+            validate_env "$env_spec"
+            docker_envs+=(-e "$env_spec")
+            shift
+            ;;
+        --env-file)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: $1 requires FILE" >&2
+                exit 2
+            fi
+
+            validate_file "$2" "env file"
+            docker_envs+=(--env-file "$(absolute_path "$2")")
+            shift 2
+            ;;
+        --env-file=*)
+            env_file=${1#--env-file=}
+            validate_file "$env_file" "env file"
+            docker_envs+=(--env-file "$(absolute_path "$env_file")")
+            shift
+            ;;
+        --)
+            shift
+            config_files+=("$@")
+            break
+            ;;
+        -*)
+            echo "Error: unknown option: $1" >&2
+            usage
+            exit 2
+            ;;
+        *)
+            config_files+=("$1")
+            shift
+            ;;
+    esac
+done
+
+if [[ ${#config_files[@]} -lt 1 ]]; then
+    echo "Error: at least one config file is required" >&2
+    usage
+    exit 2
+fi
+
+index=0
+for config_file in "${config_files[@]}"; do
+    validate_file "$config_file" "config file"
+    config_path=$(absolute_path "$config_file")
+    container_path="/etc/otelcol/config-$index.yaml"
+
+    docker_mounts+=(-v "$config_path:$container_path:ro")
+    collector_configs+=(--config="$container_path")
+    index=$((index + 1))
+done
+
+docker run --rm \
+    -p 4317:4317 \
+    -p 4318:4318 \
+    "${docker_envs[@]}" \
+    "${docker_mounts[@]}" \
+    ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.153.0 \
+    "${collector_configs[@]}"
