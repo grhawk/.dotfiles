@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+
+npx @n8n/cli "$@"
