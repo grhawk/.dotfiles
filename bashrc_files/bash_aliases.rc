@@ -139,10 +139,10 @@ which bat &> /dev/null && alias cat=bat
 
 
 #-----------------#
-# Codex functions #
+# Notes functions #
 #-----------------#
-# Helper to move within the obsidian vault and open codex. The skill does the rest.
+# Helper to move within the obsidian vault and open Hermes. The skill does the rest.
 function cnote() {
-    cd /Users/rpetraglia/Notes/Notes || return && codex
+    cd /Users/rpetraglia/Notes/Notes || return && hermes
 }
 
