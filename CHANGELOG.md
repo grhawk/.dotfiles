@@ -4,6 +4,7 @@ All notable changes to this repository are documented here.
 
 ## Unreleased
 
+- Add Hermes shell completion and Herdr-aware launch helpers.
 - Improve Hammerspoon quiet-hours scheduling and set its end time to 07:30.
 - Add shell setup for GitLab authentication and Rust, update the Codex vault
   helper, configure the PlatformIO path, and add a Ruff command wrapper.
